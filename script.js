@@ -66,6 +66,16 @@ function applyMaxOscillate(value) {
   return Math.min(value, maxOscillate)
 }
 
+function getMaxRotate() {
+  const maxValue = Number.parseInt($("#intiface-max-rotate-input").val(), 10)
+  return isNaN(maxValue) ? 100 : Math.max(0, Math.min(100, maxValue))
+}
+
+function applyMaxRotate(value) {
+  const maxRotate = getMaxRotate()
+  return Math.min(value, maxRotate)
+}
+
 // Linear safety limits: positions are always clamped to 0-100, durations to MIN..MAX.
 // Note: "loop" counts from chat commands are intentionally NOT capped.
 const MIN_LINEAR_DURATION_MS = 100
@@ -229,6 +239,7 @@ function updatePlayPauseButtons(isPaused) {
     if (isPaused) {
         $(".intiface-stop-vibrate-btn").hide();
         $(".intiface-stop-oscillate-btn").hide();
+        $(".intiface-stop-rotate-btn").hide();
         $(".intiface-stop-stroker-btn").hide();
         $(".intiface-start-stroker-btn").hide();
         $(".intiface-resume-btn").show();
@@ -236,6 +247,7 @@ function updatePlayPauseButtons(isPaused) {
     } else {
         $(".intiface-stop-vibrate-btn").show();
         $(".intiface-stop-oscillate-btn").show();
+        $(".intiface-stop-rotate-btn").show();
         $(".intiface-stop-stroker-btn").show();
         $(".intiface-start-stroker-btn").show();
         $(".intiface-resume-btn").hide();
@@ -288,6 +300,11 @@ function stopActions() {
         oscillateIntervalId = null
         $("#intiface-oscillate-interval-display").text("Oscillate Interval: N/A")
     }
+    if (rotateIntervalId) {
+        clearTimeout(rotateIntervalId)
+        rotateIntervalId = null
+        $("#intiface-rotate-interval-display").text("Rotate Interval: N/A")
+    }
 }
 
 /**
@@ -307,6 +324,7 @@ async function stopAllNow() {
   // Reset the manual controls, so the UI does not claim the device is still running
   $(".vibrate-slider").val(0)
   $("#oscillate-slider").val(0)
+  $("#rotate-slider").val(0)
 
   if (client && client.connected) {
     try {
@@ -440,7 +458,12 @@ async function handleDeviceAdded(newDevice) {
   const devMode = $("#intiface-dev-mode-checkbox").is(":checked");
 
   // Vibrate sliders
-  const vibrateAttributes = device.vibrateAttributes
+  let vibrateAttributes = device.vibrateAttributes
+  // Developer Mode: if the device reports no Vibrate feature, show a single fallback
+  // slider anyway (same idea as the `devMode ||` gate on the oscillate/linear sections).
+  if ((!vibrateAttributes || vibrateAttributes.length === 0) && devMode) {
+    vibrateAttributes = [{ Index: 0 }]
+  }
   if (vibrateAttributes && vibrateAttributes.length > 0) {
     const vibrateContainer = $('<div id="vibrate-controls"></div>')
     vibrateAttributes.forEach((attr, index) => {
@@ -587,6 +610,57 @@ async function handleDeviceAdded(newDevice) {
       deviceDiv.append(oscillateContainer)
   }
 
+  // Rotate slider
+  if (devMode || (device.rotateAttributes && device.rotateAttributes.length > 0)) {
+      const rotateContainer = $('<div id="rotate-controls"></div>')
+      const rotateSlider = $('<input type="range" min="0" max="100" value="0" id="rotate-slider">')
+      rotateSlider.on("input", async () => {
+        try {
+          const rawValue = rotateSlider.val()
+          const cappedValue = applyMaxRotate(rawValue)
+          await device.rotate(cappedValue / 100, true)
+        } catch (e) {
+          // Don't worry about it, some devices don't support this.
+        }
+      })
+      rotateContainer.append("<span>Rotate: </span>").append(rotateSlider)
+
+      const rotButtonsContainer = $('<div style="display: flex; gap: 5px; margin-top: 5px;"></div>')
+      const stopRotateBtn = $(`<div class="menu_button intiface-stop-rotate-btn" style="flex: 1; ${isPatternsPaused ? 'display: none;' : ''}">Stop Rotate</div>`)
+      const resumeRotBtn = $(`<div class="menu_button intiface-resume-btn" style="flex: 1; ${isPatternsPaused ? '' : 'display: none;'}">Resume</div>`)
+      const restartRotBtn = $(`<div class="menu_button intiface-restart-btn" style="flex: 1; ${isPatternsPaused ? '' : 'display: none;'}">Restart</div>`)
+
+      stopRotateBtn.on("click", async () => {
+          togglePauseQueueAndLoops();
+
+          if (rotateIntervalId) {
+              clearTimeout(rotateIntervalId)
+              rotateIntervalId = null
+              $("#intiface-rotate-interval-display").text("Rotate Interval: N/A")
+          }
+
+          rotateSlider.val(0)
+          try {
+              await device.rotate(0, true)
+              updateStatus("Patterns paused. Rotation stopped.")
+          } catch (e) {
+              console.error("Failed to stop rotation manually:", e)
+          }
+      })
+
+      resumeRotBtn.on("click", () => togglePauseQueueAndLoops())
+      restartRotBtn.on("click", () => restartPatterns())
+
+      rotButtonsContainer.append(stopRotateBtn).append(resumeRotBtn).append(restartRotBtn)
+      rotateContainer.append(rotButtonsContainer)
+
+      const rotateIntervalDisplay = $(
+        '<div id="intiface-rotate-interval-display" style="margin-top: 10px;">Rotate Interval: N/A</div>',
+      )
+      rotateContainer.append(rotateIntervalDisplay)
+      deviceDiv.append(rotateContainer)
+  }
+
   // Linear Controls
   if (devMode || (device.linearAttributes && device.linearAttributes.length > 0)) {
       deviceDiv.append("<h4>Linear Controls</h4>")
@@ -650,6 +724,7 @@ function handleDeviceRemoved() {
 let strokerIntervalId = null
 let vibrateIntervalId = null
 let oscillateIntervalId = null
+let rotateIntervalId = null
 let isStroking = false // To control the async stroking loop
 
 async function rescanLastMessage() {
@@ -975,6 +1050,8 @@ const REGEX_PATTERNS = {
     VIBRATE_SINGLE: /"VIBRATE"\s*:\s*(\d+)/gi,
     OSCILLATE_MULTI: /"OSCILLATE"\s*:\s*({[^}]+})/gi,
     OSCILLATE_SINGLE: /"OSCILLATE"\s*:\s*(\d+)/gi,
+    ROTATE_MULTI: /"ROTATE"\s*:\s*({[^}]+})/gi,
+    ROTATE_SINGLE: /"ROTATE"\s*:\s*(\d+)/gi,
     LINEAR: /"LINEAR"\s*:\s*{\s*(?:")?start_position(?:")?\s*:\s*(\d+)\s*,\s*(?:")?end_position(?:")?\s*:\s*(\d+)\s*,\s*(?:")?duration(?:")?\s*:\s*(\d+)\s*}/gi,
     LINEAR_SPEED: /"LINEAR_SPEED"\s*:\s*{\s*(?:")?start_position(?:")?\s*:\s*(\d+)\s*,\s*(?:")?end_position(?:")?\s*:\s*(\d+)\s*,\s*(?:")?start_duration(?:")?\s*:\s*(\d+)\s*,\s*(?:")?end_duration(?:")?\s*:\s*(\d+)\s*,\s*(?:")?steps(?:")?\s*:\s*(\d+)\s*}/gi
 };
@@ -1213,6 +1290,18 @@ async function executeCommand(matchData) {
                 if (captures[1]) {
                     const intensity = parseInt(captures[1], 10);
                     handleSingleOscillate(intensity);
+                }
+                break;
+            case 'ROTATE_MULTI':
+                if (captures[1]) {
+                    const command = JSON.parse(captures[1]);
+                    handleMultiRotate(command);
+                }
+                break;
+            case 'ROTATE_SINGLE':
+                if (captures[1]) {
+                    const intensity = parseInt(captures[1], 10);
+                    handleSingleRotate(intensity);
                 }
                 break;
             case 'LINEAR':
@@ -1498,6 +1587,66 @@ async function handleMultiOscillate(command) {
       }
 }
 
+async function handleMultiRotate(command) {
+    if (command.pattern && Array.isArray(command.pattern) && command.interval) {
+        const pattern = command.pattern
+        const intervals = Array.isArray(command.interval) ? command.interval : [command.interval]
+        const loopCount = command.loop
+        const clockwise = command.clockwise !== false
+        let patternIndex = 0
+        let currentLoop = 0
+
+        const executeRotation = async () => {
+          if (patternIndex >= pattern.length) {
+            patternIndex = 0
+            currentLoop++
+            if (loopCount && currentLoop >= loopCount) {
+              if (rotateIntervalId) clearTimeout(rotateIntervalId)
+              rotateIntervalId = null
+              try {
+                await device.rotate(0, clockwise)
+              } catch (e) {
+                /* Ignore */
+              }
+              updateStatus("Rotation pattern finished")
+              $("#intiface-rotate-interval-display").text("Rotate Interval: N/A")
+              return
+            }
+          }
+          const intensity = pattern[patternIndex]
+          if (!isNaN(intensity) && intensity >= 0 && intensity <= 100) {
+            const cappedIntensity = applyMaxRotate(intensity)
+            $("#rotate-slider").val(cappedIntensity).trigger("input")
+            try {
+              await device.rotate(cappedIntensity / 100, clockwise)
+            } catch (e) {
+              /* Ignore */
+            }
+            updateStatus(`Rotating at ${cappedIntensity}% (Pattern)`)
+          }
+          const currentInterval = intervals[patternIndex % intervals.length]
+          $("#intiface-rotate-interval-display").text(`Rotate Interval: ${currentInterval}ms`)
+          patternIndex++
+          if (rotateIntervalId) clearTimeout(rotateIntervalId)
+          rotateIntervalId = setTimeout(executeRotation, currentInterval)
+        }
+        executeRotation()
+      }
+}
+
+async function handleSingleRotate(intensity) {
+    if (!isNaN(intensity) && intensity >= 0 && intensity <= 100) {
+      const cappedIntensity = applyMaxRotate(intensity)
+      $("#rotate-slider").val(cappedIntensity).trigger("input")
+      try {
+        await device.rotate(cappedIntensity / 100, true)
+        updateStatus(`Rotating at ${cappedIntensity}%`)
+      } catch (e) {
+        // Don't worry about it, some devices don't support this.
+      }
+    }
+}
+
 async function handleSingleOscillate(intensity) {
     if (!isNaN(intensity) && intensity >= 0 && intensity <= 100) {
       const cappedIntensity = applyMaxOscillate(intensity)
@@ -1773,6 +1922,27 @@ $(async () => {
     $("#intiface-pause-timer-button").on("click", togglePauseTimer)
     $("#intiface-rescan-button").on("click", rescanLastMessage)
     $("#intiface-stop-all-button").on("click", stopAllNow)
+
+    // Best-effort stop when the page is really going away (reload / close / navigation).
+    // Deliberately NOT hooked to "visibilitychange": switching apps, locking the screen
+    // or hiding the tab on mobile must keep the session running.
+    let unloadStopSent = false
+    const stopAllOnUnload = () => {
+      if (unloadStopSent) return
+      unloadStopSent = true
+      try {
+        if (client && client.connected) {
+          client.stopAllDevices()
+        }
+      } catch (e) {
+        /* ignore */
+      }
+    }
+    window.addEventListener("pagehide", stopAllOnUnload)
+    window.addEventListener("beforeunload", stopAllOnUnload)
+    window.addEventListener("pageshow", () => {
+      unloadStopSent = false
+    })
 
     // Load saved IP address
     const savedIp = localStorage.getItem("intiface-server-ip")

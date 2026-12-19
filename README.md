@@ -10,10 +10,11 @@ This is an extension for SillyTavern that connects to [Intiface Central](https:/
 
 ### What the model can control
 
-While the extension is connected, the text in the chat is treated as device commands — that includes the model's replies, your own messages, character cards, lorebooks, regex scripts, and anything pasted or quoted into the chat. Anything that can write text into the chat can therefore also drive your device. Three device functions are supported:
+While the extension is connected, the text in the chat is treated as device commands — that includes the model's replies, your own messages, character cards, lorebooks, regex scripts, and anything pasted or quoted into the chat. Anything that can write text into the chat can therefore also drive your device. Four device functions are supported:
 
 *   **Vibrate** — 0–100% intensity, on one or two motors, plus scripted vibration patterns.
 *   **Oscillate** — 0–100% intensity, plus scripted patterns.
+*   **Rotate** — 0–100% rotation speed, clockwise by default (a pattern can pass `"clockwise": false` to reverse it).
 *   **Linear (stroking)** — position 0–100% and stroke duration/speed, including speed ramps and looping multi-segment patterns.
 
 Which of these a device actually has is decided by the device itself, not by this extension: the extension uses whatever Intiface Central / Buttplug reports for that device and hides the controls the device does not expose (unless *Developer Mode* is on). Buttplug itself supports 750+ pieces of hardware from brands such as Lovense, Kiiroo, The Handy, We-Vibe, Satisfyer, Vorze, Magic Motion and OSR-2/SR-6 — the full list, including which functions each device exposes, is the [IOSTIndex](https://iostindex.com/). The extension cannot scan, pair or power on hardware by itself — it can only send commands to devices you have already connected in Intiface Central.
@@ -36,13 +37,13 @@ Which of these a device actually has is decided by the device itself, not by thi
 ### Recommended habits
 
 *   Set a **Safety Timer** (auto-disconnect after N minutes) and press **Start Timer** every session — when it runs out the extension disconnects and stops everything.
-*   Keep **Max Vibrate 1 / 2** and **Max Oscillate** in *Settings* below 100%, so no command can exceed the ceiling you chose.
+*   Keep **Max Vibrate 1 / 2**, **Max Oscillate** and **Max Rotate** in *Settings* below 100%, so no command can exceed the ceiling you chose.
 *   Uncheck **Loop Patterns** when you leave, and disconnect before switching chats or characters.
 
 ## Features
 
 *   **Connect to Intiface Central:** Easily connect to your toys via the Buttplug protocol, powered by Intiface.
-*   **Manual Control:** Simple sliders and input fields in the UI allow you to manually control the vibration intensity, oscillation, linear position, and movement duration of your connected device.
+*   **Manual Control:** Simple sliders and input fields in the UI allow you to manually control the vibration intensity, oscillation, rotation, linear position, and movement duration of your connected device.
 *   **Chat-Driven Control:** Automate the experience by sending commands directly through the SillyTavern chat. The extension scans the latest message (both AI and User) for specific commands to adjust the device's functions.
 *   **Sequential Execution & Reading Pace:** When multiple commands are present in a message, they are executed in sequence. The extension simulates a "reading speed" to delay the execution of subsequent commands based on the distance between them in the text, creating a natural flow synced with the text.
 *   **Visual Highlights:**
@@ -85,7 +86,7 @@ Which of these a device actually has is decided by the device itself, not by thi
 
 ## Chat Command Formats
 
-The extension supports multiple commands, including `VIBRATE`, `OSCILLATE`, `LINEAR`, `LINEAR_SPEED`, and `LINEAR_PATTERN`.
+The extension supports multiple commands, including `VIBRATE`, `OSCILLATE`, `ROTATE`, `LINEAR`, `LINEAR_SPEED`, and `LINEAR_PATTERN`.
 
 ### Vibrate Command
 
@@ -111,6 +112,18 @@ To control the oscillation, your message must contain an `"OSCILLATE"` key.
 **Example (Pattern):**
 
 `"OSCILLATE": {"pattern": [20, 40, 20, 40, 30, 100], "interval": [2000, 3000]}`
+
+### Rotate Command
+
+To control rotation, your message must contain a `"ROTATE"` key. The value can be a number between 0 and 100, or an object for pattern-based rotation. Rotation is clockwise unless the object sets `"clockwise": false`.
+
+**Example (Single Value):**
+
+`"ROTATE": 80`
+
+**Example (Pattern):**
+
+`"ROTATE": {"pattern": [20, 40, 20, 40, 30, 100], "interval": [2000, 3000], "loop": 3, "clockwise": false}`
 
 ### Linear Command
 
