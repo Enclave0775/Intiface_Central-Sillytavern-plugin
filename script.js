@@ -285,7 +285,7 @@ function startTimer() {
 
     isTimerPaused = false
     remainingTimeOnPause = 0
-    $("#intiface-pause-timer-button").text("暫停計時").show()
+    $("#intiface-pause-timer-button").text("暫停計時 (Pause Timer)").show()
 
     disconnectTime = Date.now() + timerMilliseconds
 
@@ -321,7 +321,7 @@ function startTimer() {
       const seconds = Math.floor((remaining / 1000) % 60)
         .toString()
         .padStart(2, "0")
-      countdownPanel.text(`自動斷開倒數計時: ${hours}:${minutes}:${seconds}`).show()
+      countdownPanel.text(`自動斷開倒數計時 (Auto-disconnect in): ${hours}:${minutes}:${seconds}`).show()
     }, 1000)
   } else {
     updateStatus("Please enter a valid time in minutes.", true)
@@ -333,7 +333,7 @@ function togglePauseTimer() {
   if (isTimerPaused) {
     // Resume
     isTimerPaused = false
-    pauseButton.text("暫停計時")
+    pauseButton.text("暫停計時 (Pause Timer)")
     updateStatus("Timer resumed.")
 
     disconnectTime = Date.now() + remainingTimeOnPause
@@ -367,12 +367,12 @@ function togglePauseTimer() {
       const seconds = Math.floor((remaining / 1000) % 60)
         .toString()
         .padStart(2, "0")
-      $("#intiface-countdown-panel").text(`自動斷開倒數計時: ${hours}:${minutes}:${seconds}`).show()
+      $("#intiface-countdown-panel").text(`自動斷開倒數計時 (Auto-disconnect in): ${hours}:${minutes}:${seconds}`).show()
     }, 1000)
   } else {
     // Pause
     isTimerPaused = true
-    pauseButton.text("繼續計時")
+    pauseButton.text("繼續計時 (Resume Timer)")
     updateStatus("Timer paused.")
 
     clearTimeout(disconnectTimerId)
@@ -1694,7 +1694,7 @@ $(async () => {
   try {
     if (!localStorage.getItem("intifaceDisclaimerShown")) {
       alert(
-        "本插件為免費插件，如果你是付費購買的，請立即要求退款。\n對於插件有問題可聯絡提問\n\nThis is a free plugin. If you paid for it, please request a refund immediately.\nIf you have any questions about the plugin, you can contact the author.",
+        "This is a free plugin. If you paid for it, please request a refund immediately.\nIf you have any questions about the plugin, you can contact the author.\n\n本插件為免費插件，如果你是付費購買的，請立即要求退款。\n對於插件有問題可聯絡提問",
       )
       localStorage.setItem("intifaceDisclaimerShown", "true")
     }

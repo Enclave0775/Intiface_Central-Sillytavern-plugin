@@ -1,8 +1,42 @@
 # Intiface Central for SillyTavern
 
-這是一個 SillyTavern 的擴展插件，允許您使用 [Intiface Desktop](https://intiface.com/) 連接並控制 Intiface_Central 設備。
+這是一個 SillyTavern 的擴展插件，透過 Buttplug 協議連接到 [Intiface Central](https://intiface.com/)，讓你可以手動或從聊天控制相容的裝置。
 
 [English Version](README.md)
+
+## ⚠️ 安全警告
+
+**本插件會讓 AI 模型控制你身上的裝置。** 連接之前請先讀完這一節。
+
+### 模型可以控制什麼
+
+插件連線期間，聊天室裡的文字都會被當成裝置指令，包含：模型的回覆、你自己的訊息、角色卡、世界書、正則腳本，以及任何被貼上或引用的文字。任何能寫進聊天室的內容，都能驅動你的裝置。支援三種功能：
+
+*   **震動 (Vibrate)** — 1～2 個馬達的 0–100% 強度，以及震動模式腳本。
+*   **擺動 (Oscillate)** — 0–100% 強度，以及擺動模式腳本。
+*   **線性伸縮 (Linear)** — 0–100% 位置與單次行程時間／速度，包含速度漸變與多段循環模式。
+
+裝置實際具備哪些功能是由裝置本身決定，不是本插件決定：插件只使用 Intiface Central／Buttplug 回報的能力，裝置沒有的控制項會被隱藏（除非開啟「開發者模式」）。Buttplug 本身支援 750 種以上的硬體（Lovense、Kiiroo、The Handy、We-Vibe、Satisfyer、Vorze、Magic Motion、OSR-2/SR-6 等），完整清單與每台裝置具備的功能請見 [IOSTIndex](https://iostindex.com/)。本插件本身無法掃描、配對或開啟硬體電源，只能對你已在 Intiface Central 連上的裝置送出指令。
+
+### 風險
+
+*   指令會立即執行且沒有確認提示，只要「循環執行指令」保持勾選，就會排隊並重複執行——裝置可能在你沒預期的時間啟動、變強，或比你預期持續更久，包含你不在螢幕前的時候。
+*   強度與時間來自文字，不是你本人：提示注入、意料之外的生成結果，或貼上／引用的訊息，都可能產生你沒有要求的數值（最高到設定的上限，預設 100%）。
+*   不同裝置對相同強度的實際反應差異很大，請先設定較低的「最大震動值」與「最大擺動值」。
+*   本軟體依現狀提供，不附帶任何擔保，使用風險自負。
+
+### 如何立即停止裝置
+
+1.  在控制面板的裝置卡片上按 **Stop Vibrate** / **Stop Oscillate** / **Stop Stroking**（或按 **Resume** / **Restart** 暫停、重啟正在執行的模式）。
+2.  按控制面板的 **Disconnect**——這會清空指令佇列，並停止所有排隊中與循環中的指令。
+3.  在 Intiface Central 停止引擎（等於結束伺服器連線，所有裝置輸出都會停止），或在它的 Devices 分頁使用滑桿／停止控制項。
+4.  直接按裝置上的實體電源鍵，或把它拿下／拔掉電源。
+
+### 建議習慣
+
+*   每次使用都設定 **安全計時器**（N 分鐘後自動斷線）並按 **開始計時**，時間到插件會自動斷線並停止所有動作。
+*   在「設置」把 **最大震動值 1 / 2**、**最大擺動值** 調到 100% 以下，讓任何指令都不會超過你設的上限。
+*   離開時取消勾選 **循環執行指令**，切換聊天或角色前先 Disconnect。
 
 ## 功能特色
 
@@ -30,7 +64,7 @@
 
 ## 使用方法
 
-1.  **啟動 Intiface Desktop：** 啟動 Intiface 並開啟伺服器。這將在 `ws://127.0.0.1:12345` 開啟 WebSocket 伺服器，插件需要連接到此處。
+1.  **啟動 Intiface Central：** 啟動 Intiface Central 並開啟伺服器。這會在 `ws://127.0.0.1:12345` 開啟 WebSocket 伺服器，插件會連接到此處。
 2.  **開啟 SillyTavern：** 前往您的 SillyTavern 頁面。
 3.  **連接插件：**
     *   您會在右上角選單看到一個新的心電圖圖示。點擊它打開控制面板。
@@ -108,3 +142,16 @@
   ]
 }
 ```
+
+## 授權
+
+本插件以 **GNU Affero General Public License v3.0 或更新版本**（AGPL-3.0-or-later）授權，完整條文見 [LICENSE](LICENSE)。
+
+### 第三方程式碼
+
+`lib/buttplug.js` 是 [Buttplug JS](https://github.com/buttplugio/buttplug-js) 客戶端函式庫未經修改的壓縮網頁版：
+
+*   函式庫：Buttplug JS（npm 套件 `buttplug`）**v3.2.2**，檔案為 `dist/web/buttplug.js`
+*   來源：https://github.com/buttplugio/buttplug-js · https://www.npmjs.com/package/buttplug
+*   授權：BSD 3-Clause，© Nonpolynomial Labs LLC。原始聲明保留在檔案中，包含其打包之相依套件的授權標頭。
+

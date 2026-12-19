@@ -2,7 +2,41 @@
 
 [中文版](README_zh.md)
 
-This is an extension for SillyTavern that allows you to connect and control Intiface_Central devices using [Intiface Desktop](https://intiface.com/).
+This is an extension for SillyTavern that connects to [Intiface Central](https://intiface.com/) over the Buttplug protocol, so you can control compatible devices manually or from the chat.
+
+## ⚠️ Safety Warning
+
+**This extension lets an AI model drive a device that is attached to your body.** Please read this section before you connect anything.
+
+### What the model can control
+
+While the extension is connected, the text in the chat is treated as device commands — that includes the model's replies, your own messages, character cards, lorebooks, regex scripts, and anything pasted or quoted into the chat. Anything that can write text into the chat can therefore also drive your device. Three device functions are supported:
+
+*   **Vibrate** — 0–100% intensity, on one or two motors, plus scripted vibration patterns.
+*   **Oscillate** — 0–100% intensity, plus scripted patterns.
+*   **Linear (stroking)** — position 0–100% and stroke duration/speed, including speed ramps and looping multi-segment patterns.
+
+Which of these a device actually has is decided by the device itself, not by this extension: the extension uses whatever Intiface Central / Buttplug reports for that device and hides the controls the device does not expose (unless *Developer Mode* is on). Buttplug itself supports 750+ pieces of hardware from brands such as Lovense, Kiiroo, The Handy, We-Vibe, Satisfyer, Vorze, Magic Motion and OSR-2/SR-6 — the full list, including which functions each device exposes, is the [IOSTIndex](https://iostindex.com/). The extension cannot scan, pair or power on hardware by itself — it can only send commands to devices you have already connected in Intiface Central.
+
+### Risks
+
+*   Commands run immediately, with no confirmation prompt, and are queued and repeated while **Loop Patterns** is enabled — a device can start, change intensity, or keep running longer than you intended, including while you are away from the screen.
+*   Intensity and timing come from text, not from you: a prompt injection, an unexpected generation, or a pasted/quoted message can produce a value you did not ask for (up to the configured maximum, 100% by default).
+*   Devices differ a lot in how they behave at a given intensity — start with **Max Vibrate 1 / 2** and **Max Oscillate** set low.
+*   This software is provided as-is, without warranty of any kind. You use it at your own risk.
+
+### How to stop the device immediately
+
+1.  In the control panel, press **Stop Vibrate** / **Stop Oscillate** / **Stop Stroking** on the device card (or **Resume** / **Restart** to pause, resume or restart a running pattern).
+2.  Press **Disconnect** in the control panel — this clears the command queue and stops every queued and looping command.
+3.  In Intiface Central, stop the engine (it ends the server session and stops all device output), or use the sliders / stop controls in its Devices tab.
+4.  Use the physical power button on the device, or take it off / unplug it.
+
+### Recommended habits
+
+*   Set a **Safety Timer** (auto-disconnect after N minutes) and press **Start Timer** every session — when it runs out the extension disconnects and stops everything.
+*   Keep **Max Vibrate 1 / 2** and **Max Oscillate** in *Settings* below 100%, so no command can exceed the ceiling you chose.
+*   Uncheck **Loop Patterns** when you leave, and disconnect before switching chats or characters.
 
 ## Features
 
@@ -30,7 +64,7 @@ This is an extension for SillyTavern that allows you to connect and control Inti
 
 ## How to Use
 
-1.  **Start Intiface Desktop:** Launch Intiface and start the server. This will open a WebSocket server at `ws://127.0.0.1:12345`, which the extension needs to connect to.
+1.  **Start Intiface Central:** Launch Intiface Central and start the server. This opens a WebSocket server at `ws://127.0.0.1:12345`, which the extension connects to.
 2.  **Open SillyTavern:** Navigate to your SillyTavern instance.
 3.  **Connect the Extension:**
     *   You will see a new electrocardiogram icon in the top-right menu. Click it to open the control panel.
@@ -108,3 +142,16 @@ To create complex linear movement patterns with variable positions, speeds, and 
   ]
 }
 ```
+
+## License
+
+This extension is licensed under the **GNU Affero General Public License v3.0 or later** (AGPL-3.0-or-later). The full text is in the [LICENSE](LICENSE) file.
+
+### Third-party code
+
+`lib/buttplug.js` is an unmodified, minified web build of the [Buttplug JS](https://github.com/buttplugio/buttplug-js) client library:
+
+*   Library: Buttplug JS (npm package `buttplug`) **v3.2.2**, file `dist/web/buttplug.js`
+*   Source: https://github.com/buttplugio/buttplug-js · https://www.npmjs.com/package/buttplug
+*   License: BSD 3-Clause, © Nonpolynomial Labs LLC. The original header is kept inside the file, together with the headers of the dependencies bundled into it.
+
