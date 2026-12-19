@@ -27,10 +27,11 @@ Which of these a device actually has is decided by the device itself, not by thi
 
 ### How to stop the device immediately
 
-1.  In the control panel, press **Stop Vibrate** / **Stop Oscillate** / **Stop Stroking** on the device card (or **Resume** / **Restart** to pause, resume or restart a running pattern).
-2.  Press **Disconnect** in the control panel — this clears the command queue and stops every queued and looping command.
-3.  In Intiface Central, stop the engine (it ends the server session and stops all device output), or use the sliders / stop controls in its Devices tab.
-4.  Use the physical power button on the device, or take it off / unplug it.
+1.  Press **全部停止 (Stop All)** in the control panel — one click zeroes every connected device, cancels running patterns, queued commands and the reading animation, and unchecks **Loop Patterns**. The connection stays open, so the next chat message works normally.
+2.  Press **Stop Vibrate** / **Stop Oscillate** / **Stop Stroking** on a specific device card. On purpose, these also pause the playlist/queue, so stopping mid-playback really stops everything — press **Resume** to continue or **Restart** to start over. **Stop Stroking** only cancels the next stroke, so a stroker stops where it currently is.
+3.  Press **Disconnect** in the control panel — it sends *Stop All Devices* to Intiface, clears the command queue and stops every queued and looping command.
+4.  In Intiface Central, stop the engine (it ends the server session and stops all device output), or use the sliders / stop controls in its Devices tab.
+5.  Use the physical power button on the device, or take it off / unplug it.
 
 ### Recommended habits
 

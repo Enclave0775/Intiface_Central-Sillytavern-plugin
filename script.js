@@ -66,6 +66,23 @@ function applyMaxOscillate(value) {
   return Math.min(value, maxOscillate)
 }
 
+// Linear safety limits: positions are always clamped to 0-100, durations to MIN..MAX.
+// Note: "loop" counts from chat commands are intentionally NOT capped.
+const MIN_LINEAR_DURATION_MS = 100
+const MAX_LINEAR_DURATION_MS = 60000
+
+function clampLinearPosition(value) {
+  const pos = Number(value)
+  if (!Number.isFinite(pos)) return NaN
+  return Math.max(0, Math.min(100, pos))
+}
+
+function clampLinearDuration(value) {
+  const dur = Number(value)
+  if (!Number.isFinite(dur)) return MIN_LINEAR_DURATION_MS
+  return Math.max(MIN_LINEAR_DURATION_MS, Math.min(MAX_LINEAR_DURATION_MS, Math.round(dur)))
+}
+
 function clickHandlerHack() {
   try {
     const element = document.querySelector("#extensions-settings-button .drawer-toggle")
@@ -104,6 +121,7 @@ function updateButtonStates(isConnected) {
   }
   $("#intiface-rescan-button").toggle(isConnected)
   $("#intiface-start-timer-button").toggle(isConnected)
+  $("#intiface-stop-all-button").toggle(isConnected)
   
   const isStatic = $("#intiface-static-icon-checkbox").is(":checked");
   const shouldFlash = isConnected && !isStatic;
@@ -270,6 +288,36 @@ function stopActions() {
         oscillateIntervalId = null
         $("#intiface-oscillate-interval-display").text("Oscillate Interval: N/A")
     }
+}
+
+/**
+ * Emergency stop: zeroes the output of every connected device, cancels the
+ * running patterns/animations and the queued commands, and unchecks
+ * "Loop Patterns". The connection stays open, so the next chat message (or the
+ * Resume button) still works normally.
+ */
+async function stopAllNow() {
+  stopActions()
+  resetQueueState()
+
+  if ($("#intiface-loop-pattern-checkbox").is(":checked")) {
+    $("#intiface-loop-pattern-checkbox").prop("checked", false).trigger("change")
+  }
+
+  // Reset the manual controls, so the UI does not claim the device is still running
+  $(".vibrate-slider").val(0)
+  $("#oscillate-slider").val(0)
+
+  if (client && client.connected) {
+    try {
+      await client.stopAllDevices()
+      updateStatus("Stop All: all devices stopped.")
+    } catch (e) {
+      updateStatus(`Stop All failed: ${e.message}`, true)
+    }
+  } else {
+    updateStatus("Stop All: not connected.", true)
+  }
 }
 
 function startTimer() {
@@ -1223,12 +1271,14 @@ function handleLinearPattern(command) {
         }
 
         const segment = segments[segmentIndex]
-        const startPos = segment.start
-        const endPos = segment.end
-        const durations = segment.durations
-        const loopCount = segment.loop || 1
+        // Positions are clamped to 0-100 and durations to MIN..MAX ms.
+        // "loop" is intentionally left as requested (no upper cap).
+        const startPos = clampLinearPosition(segment.start)
+        const endPos = clampLinearPosition(segment.end)
+        const durations = Array.isArray(segment.durations) ? segment.durations.map(clampLinearDuration) : []
+        const loopCount = Math.max(1, Number.parseInt(segment.loop, 10) || 1)
 
-        if (isNaN(startPos) || isNaN(endPos) || !Array.isArray(durations) || durations.length === 0) {
+        if (isNaN(startPos) || isNaN(endPos) || durations.length === 0) {
             segmentIndex++
             executeSegment()
             return
@@ -1462,7 +1512,10 @@ async function handleSingleOscillate(intensity) {
 }
 
 function handleLinear(startPos, endPos, duration) {
-    if (!isNaN(startPos) && !isNaN(endPos) && !isNaN(duration)) {
+    startPos = clampLinearPosition(startPos)
+    endPos = clampLinearPosition(endPos)
+    duration = clampLinearDuration(duration)
+    if (!isNaN(startPos) && !isNaN(endPos)) {
       updateStatus(`Linear command received: ${startPos}-${endPos}% over ${duration}ms`)
       $("#start-pos-slider").val(startPos).trigger("input")
       $("#end-pos-slider").val(endPos).trigger("input")
@@ -1485,7 +1538,12 @@ function handleLinear(startPos, endPos, duration) {
 }
 
 function handleLinearSpeed(startPos, endPos, startDur, endDur, steps) {
-    if (!isNaN(startPos) && !isNaN(endPos) && !isNaN(startDur) && !isNaN(endDur) && !isNaN(steps) && steps > 1) {
+    startPos = clampLinearPosition(startPos)
+    endPos = clampLinearPosition(endPos)
+    startDur = clampLinearDuration(startDur)
+    endDur = clampLinearDuration(endDur)
+    steps = Number.parseInt(steps, 10)
+    if (!isNaN(startPos) && !isNaN(endPos) && !isNaN(steps) && steps > 1) {
       $("#start-pos-slider").val(startPos).trigger("input")
       $("#end-pos-slider").val(endPos).trigger("input")
 
@@ -1714,6 +1772,7 @@ $(async () => {
     $("#intiface-start-timer-button").on("click", startTimer)
     $("#intiface-pause-timer-button").on("click", togglePauseTimer)
     $("#intiface-rescan-button").on("click", rescanLastMessage)
+    $("#intiface-stop-all-button").on("click", stopAllNow)
 
     // Load saved IP address
     const savedIp = localStorage.getItem("intiface-server-ip")

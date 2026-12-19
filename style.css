@@ -87,3 +87,23 @@
     --tool-cool-color-picker-btn-height: 1.5rem;
     margin-right: 10px;
 }
+
+/* Global emergency stop button */
+#intiface-stop-all-button {
+    background-color: #b3261e !important;
+    border: 1px solid #b3261e !important;
+    color: #ffffff !important;
+    border-radius: 5px;
+    padding: 5px 10px !important;
+    white-space: nowrap;
+    transition: opacity 0.3s ease;
+}
+
+#intiface-stop-all-button:hover {
+    opacity: 0.85;
+}
+
+#intiface-stop-all-button i {
+    margin-right: 5px;
+}
+
