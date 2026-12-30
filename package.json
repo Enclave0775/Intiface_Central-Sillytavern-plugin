@@ -25,6 +25,7 @@
   },
   "homepage": "https://github.com/atheistengineer/Intiface_Central-Sillytavern-plugin#readme",
   "dependencies": {
-    "buttplug": "5.0.2"
+    "buttplug": "5.0.2",
+    "d3": "7.9.2"
   }
 }
