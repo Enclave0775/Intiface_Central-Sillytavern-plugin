@@ -3,7 +3,7 @@
     "description": "Connects SillyTavern to Intiface Central via Buttplug.io, triggering device vibrations from chat commands or AI responses.",
     "js": "script.js",
     "css": "style.css",
-    "author": "Enclave0775",
+    "author": "atheistengineer",
     "version": "3.0.6",
-    "homePage": "https://github.com/Enclave0775/Intiface_Central-Sillytavern-plugin"
+    "homePage": "https://github.com/atheistengineer/Intiface_Central-Sillytavern-plugin"
 }

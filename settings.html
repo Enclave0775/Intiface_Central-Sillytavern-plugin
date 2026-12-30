@@ -1,19 +1,49 @@
-<div id="intiface-connect-button" class="drawer">
-    <div class="drawer-toggle drawer-header">
-        <div class="drawer-icon fa-solid fa-heart-pulse fa-fw closedIcon" title="Intiface Connect"></div>
-    </div>
-    <div class="drawer-content closedDrawer">
-        <div class="flex-container alignitemscenter">
-            <h3 class="margin0 flex1">
-                <span>Intiface Connect</span>
+<div id="intiface-connect-button" class="extension_container">
+    <div class="inline-drawer">
+        <div class="inline-drawer-toggle inline-drawer-header">
+            <b>Intiface Central</b>
+            <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+        </div>
+        <div class="inline-drawer-content">
+            <div class="flex-container alignitemscenter">
+                <span>Choose how AI-driven device interaction is controlled.</span>
                 <a href="https://intiface.com/" class="notes-link" target="_blank">
                     <span class="fa-solid fa-circle-question note-link-span"></span>
                 </a>
-            </h3>
-        </div>
-        <div id="intiface-status-panel" class="intiface-status disconnected">
-            Status: Disconnected
-        </div>
+            </div>
+            <div class="intiface-tool-note">
+                Character tool calling requires <b>Enable function calling</b> and a compatible Chat Completion provider. Chat analysis uses the currently configured generation API and sends recent chat text to it.
+            </div>
+            <label for="intiface-control-mode">AI control mode</label>
+            <select id="intiface-control-mode" class="text_pole">
+                <option value="tool">Character tool calling</option>
+                <option value="analysis">Subagent chat analysis</option>
+            </select>
+            <div id="intiface-analysis-options" style="display: none;">
+                <label for="intiface-analysis-instructions">Subagent instructions</label>
+                <textarea id="intiface-analysis-instructions" class="text_pole" rows="5"></textarea>
+                <div id="intiface-analysis-reset-instructions" class="menu_button">Restore default instructions</div>
+                <label for="intiface-analysis-response-tokens">Analysis response tokens (0 = SillyTavern setting)</label>
+                <input type="number" id="intiface-analysis-response-tokens" class="text_pole" min="0" step="1" value="50000">
+                <small>Analyzes up to six recent user and character messages after each completed message. This makes additional requests to your configured API.</small>
+                <div class="flex-container alignitemscenter" style="margin-top: 10px;">
+                    <label class="checkbox_label">
+                        <input type="checkbox" id="intiface-analysis-debug">
+                        Record analysis diagnostics
+                    </label>
+                </div>
+                <div id="intiface-analysis-debug-panel" style="display: none;">
+                    <small>Includes private chat text, instructions and model responses. Kept only in this page's memory; cleared when disabled, on chat change or reload.</small>
+                    <div class="flex-container" style="gap: 5px;">
+                        <div id="intiface-analysis-run" class="menu_button">Analyze latest now (may move device)</div>
+                        <div id="intiface-analysis-clear" class="menu_button">Clear diagnostics</div>
+                    </div>
+                    <pre id="intiface-analysis-debug-output" style="max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;"></pre>
+                </div>
+            </div>
+            <div id="intiface-status-panel" class="intiface-status disconnected">
+                Status: Disconnected
+            </div>
         <div id="intiface-countdown-panel" style="display: none; margin-top: 5px;"></div>
         <div class="flex-container alignitemscenter" style="margin-top: 10px;">
             <input type="text" id="intiface-ip-input" class="text_pole" value="127.0.0.1:12345" placeholder="127.0.0.1:12345" style="flex-grow: 1;">
@@ -22,106 +52,108 @@
         <div class="flex-container alignitemscenter" style="margin-top: 10px;">
             <label class="checkbox_label">
                 <input type="checkbox" id="intiface-loop-pattern-checkbox">
-                循環執行指令 (Loop Patterns)
+                Loop Patterns
             </label>
-            <span style="font-size: 0.8em; color: gray; margin-left: 5px;">(若暫停裝置則會自動取消勾選 / Auto-unchecks if device is paused)</span>
+            <span style="font-size: 0.8em; color: gray; margin-left: 5px;">(Auto-unchecks if the device is paused)</span>
         </div>
         <div id="intiface-loop-options-container" class="flex-container alignitemscenter" style="margin-top: 5px; margin-left: 20px; display: none; flex-direction: column; align-items: flex-start;">
              <div style="margin-bottom: 5px;">
                  <label>
                      <input type="radio" name="intiface-loop-mode" value="playlist" checked>
-                     播放清單循環 (Full Playlist)
+                     Full Playlist
                  </label>
              </div>
              <div style="margin-bottom: 5px;">
                  <label>
                      <input type="radio" name="intiface-loop-mode" value="last_message">
-                     只循環最後一條 (Last Message Only)
+                     Last Message Only
                  </label>
              </div>
              <div style="margin-top: 5px;">
-                 <label for="intiface-loop-interval-input" style="margin-right: 10px;">循環間隔 (Interval) (毫秒/ms):</label>
+                 <label for="intiface-loop-interval-input" style="margin-right: 10px;">Loop Interval (ms):</label>
                  <input type="number" id="intiface-loop-interval-input" class="text_pole" min="0" value="1000" placeholder="1000" style="width: 80px;">
              </div>
         </div>
 
         <div class="flex-container alignitemscenter" style="margin-top: 10px;">
-             <label for="intiface-reading-speed-input" style="margin-right: 10px;">閱讀速度 (Reading Speed) (字/秒):</label>
+             <label for="intiface-reading-speed-input" style="margin-right: 10px;">Reading Speed (characters/second):</label>
              <input type="number" id="intiface-reading-speed-input" class="text_pole" min="1" value="20" placeholder="20" style="width: 80px;">
         </div>
 
         <div class="flex-container alignitemscenter" style="margin-top: 5px;">
             <label class="checkbox_label">
                 <input type="checkbox" id="intiface-dev-mode-checkbox">
-                開發者模式 (Developer Mode) (顯示所有控制項 / Show all controls)
+                Developer Mode (Show all controls)
             </label>
         </div>
         
         <div class="flex-container alignitemscenter" style="margin-top: 5px;">
             <label class="checkbox_label">
                 <input type="checkbox" id="intiface-static-icon-checkbox">
-                靜態圖標 (Static Icon)
+                Static Icon
             </label>
         </div>
 
         <details style="margin-top: 10px; background-color: rgba(0, 0, 0, 0.1); border-radius: 5px; padding: 5px;">
-            <summary style="cursor: pointer; user-select: none; font-weight: bold; padding: 5px;">[設置 / Settings]</summary>
+            <summary style="cursor: pointer; user-select: none; font-weight: bold; padding: 5px;">[Settings]</summary>
             
             <div style="padding: 10px;">
                  <!-- Colors -->
                  <div class="flex-container alignitemscenter" style="margin-bottom: 15px;">
                      <div style="flex: 1; display: flex; align-items: center;">
                          <div id="intiface-reading-color-picker-container"></div>
-                         <span style="margin-left: 10px;">閱讀高亮 (Reading Highlight)</span>
+                         <span style="margin-left: 10px;">Reading Highlight</span>
                      </div>
                      <div style="flex: 1; display: flex; align-items: center;">
                          <div id="intiface-command-color-picker-container"></div>
-                         <span style="margin-left: 10px;">指令高亮 (Command Highlight)</span>
+                         <span style="margin-left: 10px;">Command Highlight</span>
                      </div>
                  </div>
 
                 <!-- Separate max value controls for Vibrate Motor 1 and Motor 2 -->
                 <div class="flex-container alignitemscenter" style="margin-top: 10px; gap: 10px;">
                     <div style="flex: 1;">
-                        <label for="intiface-max-vibrate-1-input" style="display: block; margin-bottom: 5px;">最大震動值 1 (Max Vibrate 1):</label>
+                        <label for="intiface-max-vibrate-1-input" style="display: block; margin-bottom: 5px;">Max Vibrate 1:</label>
                         <input type="number" id="intiface-max-vibrate-1-input" class="text_pole" min="0" max="100" value="100" placeholder="100" style="width: 100%;">
                     </div>
                     <div style="flex: 1;">
-                        <label for="intiface-max-vibrate-2-input" style="display: block; margin-bottom: 5px;">最大震動值 2 (Max Vibrate 2):</label>
+                        <label for="intiface-max-vibrate-2-input" style="display: block; margin-bottom: 5px;">Max Vibrate 2:</label>
                         <input type="number" id="intiface-max-vibrate-2-input" class="text_pole" min="0" max="100" value="100" placeholder="100" style="width: 100%;">
                     </div>
                 </div>
                 <div class="flex-container alignitemscenter" style="margin-top: 10px;">
-                    <label for="intiface-max-oscillate-input" style="margin-right: 10px;">最大擺動值 (Max Oscillate):</label>
+                    <label for="intiface-max-oscillate-input" style="margin-right: 10px;">Max Oscillate:</label>
                     <input type="number" id="intiface-max-oscillate-input" class="text_pole" min="0" max="100" value="100" placeholder="100" style="flex-grow: 1;">
                 </div>
                 <div class="flex-container alignitemscenter" style="margin-top: 10px;">
-                    <label for="intiface-max-rotate-input" style="margin-right: 10px;">最大旋轉值 (Max Rotate):</label>
+                    <label for="intiface-max-constrict-input" style="margin-right: 10px;">Max Constrict:</label>
+                    <input type="number" id="intiface-max-constrict-input" class="text_pole" min="0" max="100" value="100" placeholder="100" style="flex-grow: 1;">
+                </div>
+                <div class="flex-container alignitemscenter" style="margin-top: 10px;">
+                    <label for="intiface-max-rotate-input" style="margin-right: 10px;">Max Rotate:</label>
                     <input type="number" id="intiface-max-rotate-input" class="text_pole" min="0" max="100" value="100" placeholder="100" style="flex-grow: 1;">
                 </div>
                 <div class="flex-container alignitemscenter" style="margin-top: 10px;">
-                    <label for="intiface-timer-input" style="margin-right: 10px;">安全計時器 (Safety Timer) (分鐘/min):</label>
+                    <label for="intiface-timer-input" style="margin-right: 10px;">Safety Timer (minutes):</label>
                     <input type="number" id="intiface-timer-input" class="text_pole" min="0" placeholder="0" style="flex-grow: 1;">
                 </div>
             </div>
         </details>
         <div class="flex-container alignitemscenter" style="margin-top: 10px; gap: 10px;">
             <div id="intiface-connect-action-button" class="menu_button">Connect</div>
-            <div id="intiface-start-timer-button" class="menu_button" style="display: none;">開始計時 (Start Timer)</div>
-            <div id="intiface-pause-timer-button" class="menu_button" style="display: none;">暫停計時 (Pause Timer)</div>
-            <div id="intiface-rescan-button" class="menu_button" style="display: none;"><i class="fa-solid fa-rotate"></i> 重新掃描 (Rescan)</div>
-            <div id="intiface-stop-all-button" class="menu_button" style="display: none;"><i class="fa-solid fa-circle-stop"></i> 全部停止 (Stop All)</div>
+            <div id="intiface-start-timer-button" class="menu_button" style="display: none;">Start Timer</div>
+            <div id="intiface-pause-timer-button" class="menu_button" style="display: none;">Pause Timer</div>
+            <div id="intiface-rescan-button" class="menu_button" style="display: none;"><i class="fa-solid fa-rotate"></i> Rescan</div>
+            <div id="intiface-stop-all-button" class="menu_button" style="display: none;"><i class="fa-solid fa-circle-stop"></i> Stop All</div>
         </div>
         <div id="intiface-devices" style="margin-top: 10px;"></div>
         <div class="intiface-disclaimer" style="margin-top: 15px; padding: 10px; border-top: 1px solid #ccc;">
-            <p><b>免責聲明：</b>本插件為免費插件，如果你是付費購買的，請立即要求退款。</p>
             <p><b>Disclaimer:</b> This is a free plugin. If you paid for it, please request a refund immediately.</p>
-            <p>對於插件有問題可聯絡提問 (If you have any questions about the plugin, you can contact the author.)</p>
+            <p>If you have questions about the plugin, you can contact the author.</p>
             <hr>
-            <p><b>原作者 (Original Author):</b></p>
-            <p>Discord: enclave_x0775</p>
-            <p>Telegram: @Enclave_X</p>
+            <p><b>Author:</b> atheistengineer</p>
             
+        </div>
         </div>
     </div>
 </div>

@@ -1,8 +1,8 @@
-#intiface-connect-button .drawer-icon {
+#intiface-connect-button .inline-drawer-icon {
     color: #ff69b4; /* Hot Pink */
 }
 
-#intiface-connect-button .drawer-icon.flashing-icon {
+#intiface-connect-button .inline-drawer-icon.flashing-icon {
     animation: flash 0.5s infinite;
 }
 
@@ -26,6 +26,13 @@
 .intiface-status.connected {
     background-color: #4CAF50; /* Green */
     color: white;
+}
+
+.intiface-tool-note {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-left: 3px solid #ff69b4;
+    background-color: rgba(255, 105, 180, 0.08);
 }
 
 #intiface-connect-action-button,

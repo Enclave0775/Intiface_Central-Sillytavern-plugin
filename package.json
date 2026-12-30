@@ -1,0 +1,31 @@
+{
+  "name": "intiface-central-sillytavern-plugin",
+  "version": "3.0.6",
+  "description": "This is an extension for SillyTavern that connects to [Intiface Central](https://intiface.com/) over the Buttplug protocol, so you can control compatible devices manually or from the chat.",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "directories": {
+    "lib": "lib"
+  },
+  "scripts": {
+    "buttplug:sync": "node scripts/sync-buttplug.cjs",
+    "buttplug:check": "node scripts/sync-buttplug.cjs --check",
+    "buttplug:update": "npm install --save-exact buttplug@latest && npm run buttplug:sync",
+    "postinstall": "npm run buttplug:sync",
+    "test": "node --check script.js && node --check tool-calling.js && node --check chat-analysis.js && node --test tests/tool-calling.test.js tests/constrict.test.js tests/interpolate.test.js tests/chat-analysis.test.js && npm run buttplug:check"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atheistengineer/Intiface_Central-Sillytavern-plugin.git"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/atheistengineer/Intiface_Central-Sillytavern-plugin/issues"
+  },
+  "homepage": "https://github.com/atheistengineer/Intiface_Central-Sillytavern-plugin#readme",
+  "dependencies": {
+    "buttplug": "5.0.2",
+    "d3": "7.9.2"
+  }
+}
