@@ -164,7 +164,7 @@ To control rotation, your message must contain a `"ROTATE"` key. The value can b
 
 `"VIBRATE": {"pattern": [20, 80], "interval": 2000, "loop": 3, "interpolate": "smooth"}`
 
-Each step starts at its own level and reaches the next step's level by the end of its interval, so the total duration does not change. The last step ramps back to the first while the pattern is looping; on the final loop it holds its level and then stops. Updates are sent at most every 100 ms, so steps shorter than 200 ms are not ramped. Intensity limits and per-motor levels still apply.
+Each step starts at its own level and reaches the next step's level by the end of its interval, so the total duration does not change. The last step ramps back to the first while the pattern is looping; on the final loop it holds its level and then stops. With `linear` or `smooth`, consecutive points with the same output value are combined into one hold, including repeats across steps and loops, so no duplicate command is sent. Updates are sent at most every 100 ms, so steps shorter than 200 ms are not ramped. Intensity limits and per-motor levels still apply.
 
 ### Linear Command
 

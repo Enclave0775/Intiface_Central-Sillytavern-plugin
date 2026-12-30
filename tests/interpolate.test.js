@@ -152,6 +152,26 @@ test("short steps are not ramped, keeping the update rate bounded", async () => 
     assert.deepEqual(trace(), [[0, 0], [150, 100], [300, 0]])
 })
 
+test("interpolated points with an unchanged value are combined", async () => {
+    const flat = createHarness()
+    await flat.tool.action({ operation: "oscillate", pattern: [30, 30, 30], interval: 1000, loop: 1, interpolate: "linear" })
+    await flat.run(0)
+    assert.deepEqual([...flat.timers.values()].map((timer) => timer.at), [1000])
+    await flat.run()
+    assert.deepEqual(flat.trace(), [[0, 30], [3000, 0]])
+
+    const slow = createHarness()
+    await slow.tool.action({ operation: "constrict", pattern: [0, 2], interval: 1000, loop: 1, interpolate: "linear" })
+    assert.deepEqual([...slow.timers.values()].map((timer) => timer.at), [300])
+    await slow.run()
+    assert.deepEqual(slow.trace(), [[0, 0], [300, 1], [800, 2], [2000, 0]])
+
+    const stepped = createHarness()
+    await stepped.tool.action({ operation: "oscillate", pattern: [30, 30], interval: 1000, loop: 1 })
+    await stepped.run()
+    assert.deepEqual(stepped.trace(), [[0, 30], [1000, 30], [2000, 0]])
+})
+
 test("rejects unknown interpolation modes", async () => {
     const { tool } = createHarness()
     await assert.rejects(tool.action({ operation: "vibrate", pattern: [10], interval: 500, interpolate: "cubic" }), /interpolate/)

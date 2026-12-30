@@ -11,6 +11,7 @@ const { getContext } = window.SillyTavern
 const NAME = "intiface-connect"
 const extensionName = "Intiface_Central-Sillytavern-plugin"
 const BUTTPLUG_CDN_URL = "https://cdn.jsdelivr.net/npm/buttplug@5.0.2/dist/web/buttplug.js"
+const D3_CDN_URL = "https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js"
 
 let buttplug
 let client
@@ -1491,10 +1492,35 @@ function createSplineSegment(levels, spans, index, motor) {
     }
 }
 
-// Limits are re-read on every sample, so a lowered intensity limit applies mid-ramp.
+function isInterpolated(mode) {
+    return mode === "linear" || mode === "smooth"
+}
+
+// Remembers what an interpolated pattern last sent, so that unchanged points are merged.
+function createPatternOutput(send) {
+    let last = null
+    const differs = (values) => !last || values.some((value, motor) => value !== last[motor])
+    return {
+        differs,
+        forget() { last = null },
+        async send(values) {
+            if (!differs(values)) return
+            last = values
+            try {
+                await send(values)
+            } catch (e) {
+                last = null
+                throw e
+            }
+        },
+    }
+}
+
+// Returns the values at a point (0 to 1) within one pattern step.
+// Limits are re-read on every call, so a lowered intensity limit applies mid-ramp.
 // `ceiling` is a full-intensity step, used to bound spline overshoot.
-function createPatternRamp({ mode, pattern, intervals, index, nextStep, getLevels, ceiling = 100, send }) {
-    if ((mode !== "linear" && mode !== "smooth") || nextStep === undefined) return null
+function createPatternRamp({ mode, pattern, intervals, index, nextStep, getLevels, ceiling = 100 }) {
+    if (!isInterpolated(mode) || nextStep === undefined) return null
     const from = pattern[index]
     if (!getLevels(from) || !getLevels(nextStep)) return null
 
@@ -1505,26 +1531,22 @@ function createPatternRamp({ mode, pattern, intervals, index, nextStep, getLevel
         if (!levels.every(Boolean) || !spans.every((span) => span > 0)) return null
         segments = levels[index].map((_, motor) => createSplineSegment(levels, spans, index, motor))
     }
-    let previous = getLevels(from).map(Math.round)
 
-    return async (progress) => {
+    return (progress) => {
         const start = getLevels(from)
         const end = getLevels(nextStep)
         const limits = getLevels(ceiling)
-        const values = start.map((value, motor) => {
+        return start.map((value, motor) => {
             if (!segments) return Math.round(value + (end[motor] - value) * progress)
             const upper = Math.max(limits[motor], value, end[motor])
             return Math.round(Math.max(0, Math.min(upper, segments[motor](progress))))
         })
-        if (values.every((value, motor) => value === previous[motor])) return
-        previous = values
-        await send(values)
     }
 }
 
 // Waits out one pattern step, sending intermediate values when a ramp is given.
 // Every timer goes through setTimer, so the existing stop paths cancel ramps too.
-function schedulePatternStep({ interval, ramp, isCurrent, setTimer, next, onError }) {
+function schedulePatternStep({ interval, ramp, output, isCurrent, setTimer, next, onError }) {
     const samples = ramp ? Math.floor(interval / INTERPOLATION_UPDATE_MS) : 0
     if (samples < 2) {
         setTimer(setTimeout(next, interval))
@@ -1533,7 +1555,10 @@ function schedulePatternStep({ interval, ramp, isCurrent, setTimer, next, onErro
 
     const spacing = interval / samples
     const startedAt = Date.now()
-    const wait = (sample) => {
+    const wait = (from) => {
+        let sample = from
+        // Points that would not change the output are folded into one longer wait.
+        while (sample < samples && !output.differs(ramp(sample / samples))) sample++
         const elapsed = Date.now() - startedAt
         if (sample >= samples) {
             setTimer(setTimeout(next, Math.max(0, interval - elapsed)))
@@ -1542,7 +1567,7 @@ function schedulePatternStep({ interval, ramp, isCurrent, setTimer, next, onErro
         setTimer(setTimeout(async () => {
             if (!isCurrent()) return
             try {
-                await ramp(sample / samples)
+                await output.send(ramp(sample / samples))
             } catch (e) {
                 if (isCurrent()) onError(e)
                 return
@@ -1684,6 +1709,7 @@ async function handleMultiVibrate(command) {
             await runDevicePercent("Vibrate", values[0] / 100)
           }
         }
+        const output = createPatternOutput(sendLevels)
         const reportFailure = (e) => updateStatus(`Vibration pattern failed: ${e.message}`, true)
         let patternIndex = 0
         let currentLoop = 0
@@ -1703,7 +1729,11 @@ async function handleMultiVibrate(command) {
             }
           }
           const patternStep = pattern[patternIndex]
-          if (Array.isArray(patternStep)) {
+          const point = isInterpolated(command.interpolate) && getLevels(patternStep)?.map(Math.round)
+          if (point) {
+            await output.send(point)
+            updateStatus(`Vibrating with pattern: [${point.join(", ")}]%`)
+          } else if (Array.isArray(patternStep)) {
             // It's an array of speeds for multiple motors
             const normalizedSpeeds = patternStep.map((s, index) => {
               const intensity = Number.parseInt(s, 10)
@@ -1739,13 +1769,13 @@ async function handleMultiVibrate(command) {
             nextStep: getNextPatternStep(pattern, patternIndex, currentLoop, loopCount),
             getLevels,
             ceiling: motorCount ? new Array(motorCount).fill(100) : 100,
-            send: sendLevels,
           })
           patternIndex++
           if (vibrateIntervalId) clearTimeout(vibrateIntervalId)
           schedulePatternStep({
             interval: currentInterval,
             ramp,
+            output,
             isCurrent: () => generation === patternGenerations.vibrate,
             setTimer: (id) => { vibrateIntervalId = id },
             next: () => executeVibration().catch(reportFailure),
@@ -1782,9 +1812,10 @@ async function handleMultiOscillate(command) {
           try {
             await runDevicePercent("Oscillate", value / 100)
           } catch (e) {
-            /* Ignore */
+            output.forget() // Let the next point retry.
           }
         }
+        const output = createPatternOutput(sendLevels)
         let patternIndex = 0
         let currentLoop = 0
 
@@ -1807,7 +1838,11 @@ async function handleMultiOscillate(command) {
             }
           }
           const intensity = pattern[patternIndex]
-          if (!isNaN(intensity) && intensity >= 0 && intensity <= 100) {
+          const point = isInterpolated(command.interpolate) && getLevels(intensity)?.map(Math.round)
+          if (point) {
+            await output.send(point)
+            updateStatus(`Oscillating at ${point[0]}% (Pattern)`)
+          } else if (!isNaN(intensity) && intensity >= 0 && intensity <= 100) {
             const cappedIntensity = applyMaxOscillate(intensity)
             $("#oscillate-slider").val(cappedIntensity).trigger("input")
             try {
@@ -1827,13 +1862,13 @@ async function handleMultiOscillate(command) {
             index: patternIndex,
             nextStep: getNextPatternStep(pattern, patternIndex, currentLoop, loopCount),
             getLevels,
-            send: sendLevels,
           })
           patternIndex++
           if (oscillateIntervalId) clearTimeout(oscillateIntervalId)
           schedulePatternStep({
             interval: currentInterval,
             ramp,
+            output,
             isCurrent: () => generation === patternGenerations.oscillate,
             setTimer: (id) => { oscillateIntervalId = id },
             next: executeOscillation,
@@ -1857,9 +1892,10 @@ async function handleMultiRotate(command) {
           try {
             await runRotate(value / 100, clockwise)
           } catch (e) {
-            /* Ignore */
+            output.forget() // Let the next point retry.
           }
         }
+        const output = createPatternOutput(sendLevels)
         let patternIndex = 0
         let currentLoop = 0
 
@@ -1882,7 +1918,11 @@ async function handleMultiRotate(command) {
             }
           }
           const intensity = pattern[patternIndex]
-          if (!isNaN(intensity) && intensity >= 0 && intensity <= 100) {
+          const point = isInterpolated(command.interpolate) && getLevels(intensity)?.map(Math.round)
+          if (point) {
+            await output.send(point)
+            updateStatus(`Rotating at ${point[0]}% (Pattern)`)
+          } else if (!isNaN(intensity) && intensity >= 0 && intensity <= 100) {
             const cappedIntensity = applyMaxRotate(intensity)
             $("#rotate-slider").val(cappedIntensity).trigger("input")
             try {
@@ -1902,13 +1942,13 @@ async function handleMultiRotate(command) {
             index: patternIndex,
             nextStep: getNextPatternStep(pattern, patternIndex, currentLoop, loopCount),
             getLevels,
-            send: sendLevels,
           })
           patternIndex++
           if (rotateIntervalId) clearTimeout(rotateIntervalId)
           schedulePatternStep({
             interval: currentInterval,
             ramp,
+            output,
             isCurrent: () => generation === patternGenerations.rotate,
             setTimer: (id) => { rotateIntervalId = id },
             next: executeRotation,
@@ -1981,6 +2021,7 @@ async function handleMultiConstrict(command) {
         $("#constrict-slider").val(value)
         await runDevicePercent("Constrict", value / 100)
     }
+    const output = createPatternOutput(sendLevels)
     const reportFailure = (e) => updateStatus(`Constrict pattern failed: ${e.message}`, true)
     const step = async () => {
         if (generation !== constrictPatternGeneration) return
@@ -1996,7 +2037,13 @@ async function handleMultiConstrict(command) {
                 return
             }
         }
-        await handleSingleConstrict(command.pattern[index])
+        const point = isInterpolated(command.interpolate) && getLevels(command.pattern[index])?.map(Math.round)
+        if (point) {
+            await output.send(point)
+            updateStatus(`Constricting at ${point[0]}%`)
+        } else {
+            await handleSingleConstrict(command.pattern[index])
+        }
         if (generation !== constrictPatternGeneration) return
         const interval = intervals[index % intervals.length]
         $("#intiface-constrict-interval-display").text(`Constrict Interval: ${interval}ms`)
@@ -2007,12 +2054,12 @@ async function handleMultiConstrict(command) {
             index,
             nextStep: getNextPatternStep(command.pattern, index, loops, command.loop),
             getLevels,
-            send: sendLevels,
         })
         index++
         schedulePatternStep({
             interval,
             ramp,
+            output,
             isCurrent: () => generation === constrictPatternGeneration,
             setTimer: (id) => { constrictIntervalId = id },
             next: () => step().catch(reportFailure),
