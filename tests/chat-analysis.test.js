@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { createAnalysisTraceBuffer, createChatAnalyzer, DEFAULT_ANALYSIS_INSTRUCTIONS, DEFAULT_ANALYSIS_RESPONSE_TOKENS, parseAnalysisResponseLength, resolveAnalysisInstructions } from "../chat-analysis.js"
-import { createIntifaceDeviceAction } from "../tool-calling.js"
+import { createIntifaceDeviceAction, createToolSchema, INTIFACE_FUNCTION_TOOL_NAME } from "../tool-calling.js"
 
 function setup(executeOverride, instructions = "Custom instructions", getResponseLength = () => null) {
     const calls = []
@@ -36,6 +36,8 @@ function setup(executeOverride, instructions = "Custom instructions", getRespons
         getResponseLength,
         getDevice: () => state.device,
         getSupportedOperations: () => state.supported,
+        minimumDuration: 100,
+        maximumDuration: 60000,
         execute: executeOverride ?? action,
         reportError: (error) => errors.push(error.message),
         onTrace: (event) => traces.push(event),
@@ -52,6 +54,7 @@ test("sends editable instructions and recent user/character text and executes a 
     assert.match(requests[0].args.systemPrompt, /interval array with one duration for each pattern step/)
     assert.equal(requests[0].args.responseLength, null)
     assert.deepEqual(JSON.parse(requests[0].args.prompt), {
+        intifaceTool: { name: INTIFACE_FUNCTION_TOOL_NAME, parameters: createToolSchema(100, 60000) },
         supportedOperations: ["vibrate", "linear_pattern"],
         recentMessages: [
             { role: "user", name: "User", text: "Hello" },
@@ -67,6 +70,20 @@ test("sends editable instructions and recent user/character text and executes a 
     assert.equal(traces[0].options, requests[0].args)
     assert.equal(traces[1].response, JSON.stringify(command))
     assert.ok(traces.every((event) => event.elapsedMs >= 0))
+})
+
+test("refreshes supported capabilities and supplies the tool schema on every analysis request", async () => {
+    const { analyzer, state, requests } = setup()
+    for (const supported of [["vibrate"], ["rotate", "linear_pattern"], []]) {
+        state.supported = supported
+        const pending = analyzer.analyze(1)
+        const prompt = JSON.parse(requests.at(-1).args.prompt)
+        assert.deepEqual(prompt.supportedOperations, supported)
+        assert.deepEqual(prompt.intifaceTool.parameters, createToolSchema(100, 60000))
+        assert.match(requests.at(-1).args.systemPrompt, /not a tool you can call here/)
+        requests.at(-1).resolve('{"operation":"none"}')
+        await pending
+    }
 })
 
 test("sends the requested default instructions while retaining the output contract", async () => {

@@ -2228,6 +2228,8 @@ $(async () => {
       getResponseLength: () => parseAnalysisResponseLength($("#intiface-analysis-response-tokens").val()),
       getDevice: () => client?.connected ? device : null,
       getSupportedOperations: () => ["vibrate", "oscillate", "constrict", "rotate", "linear_pattern"].filter(supportsDeviceOperation),
+      minimumDuration: MIN_LINEAR_DURATION_MS,
+      maximumDuration: MAX_LINEAR_DURATION_MS,
       execute: executeAnalysisDeviceCommand,
       onTrace: (event) => traceBuffer.record(event),
       reportError: (error) => {

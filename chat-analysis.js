@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { createToolSchema, INTIFACE_FUNCTION_TOOL_NAME } from "./tool-calling.js"
+
 export const DEFAULT_ANALYSIS_RESPONSE_TOKENS = 50000
 
 export const DEFAULT_ANALYSIS_INSTRUCTIONS = `Consider the recent conversation and choose a sex toy pattern that fits the events in the story. Do nothing for ordinary conversation. Be gentle during flirtatious statements. Fully engage when characters near orgasm. Stop when the user or a character asks to stop.
@@ -74,7 +76,7 @@ export function createAnalysisTraceBuffer(onChange, limit = 10) {
     }
 }
 
-export function createChatAnalyzer({ getContext, isEnabled, getInstructions, getResponseLength = () => null, getDevice, getSupportedOperations, execute, reportError, onTrace = () => {} }) {
+export function createChatAnalyzer({ getContext, isEnabled, getInstructions, getResponseLength = () => null, getDevice, getSupportedOperations, minimumDuration, maximumDuration, execute, reportError, onTrace = () => {} }) {
     let revision = 0
     let invalidationReason = "superseded by a newer message"
 
@@ -137,12 +139,17 @@ export function createChatAnalyzer({ getContext, isEnabled, getInstructions, get
                     "where P1-P4 are pattern intensities and T1-T4 are interval durations in milliseconds, Nx indicates the number of loops. Patterns can be much longer than 4 steps.",
                     "For intensity patterns, choose unpredictable durations between 500 and 5000 milliseconds per step. Provide an interval array with one duration for each pattern step; the durations repeat with each loop.",
                     "For linear devices use {\"operation\":\"linear_pattern\",\"segments\":[{\"start\":0,\"end\":100,\"durations\":[500,600],\"loop\":5}],\"repeat\":false}.",
-                    "Only use supported operations. Intensities are 0-100; interval is milliseconds. Use 5-200 steps, interval 100-10000, loop 1-5, and total duration at most 300000 ms.",
+                    "The Intiface tool schema in the request describes the available tool's general capabilities, not a tool you can call here. Return only the analysis JSON described above, using supportedOperations and the stricter analysis limits below; connect, scan, immediate controls, and linear speed ramps are not analysis responses.",
+                    "Only use supported operations. Intensities are 0-100; interval is milliseconds. Use 1-20 steps, interval 100-10000, loop 1-5, and total duration at most 60000 ms.",
                     "The suction toy might use constriction to represent suction effects with options from 0-7. Use this feature too if it's available..", 
                     "For linear patterns use 1-10 segments and 1-10 durations per segment, each between 100 and 60000 ms; each segment loop is 1-5 and the total duration must not exceed 60000 ms. Never repeat.",
                     `User instructions: ${getInstructions()}`,
                 ].join("\n"),
-                prompt: JSON.stringify({ supportedOperations: supported, recentMessages: recent }),
+                prompt: JSON.stringify({
+                    intifaceTool: { name: INTIFACE_FUNCTION_TOOL_NAME, parameters: createToolSchema(minimumDuration, maximumDuration) },
+                    supportedOperations: supported,
+                    recentMessages: recent,
+                }),
                 api: context.mainApi ?? null,
                 responseLength: getResponseLength(),
                 trimNames: false,

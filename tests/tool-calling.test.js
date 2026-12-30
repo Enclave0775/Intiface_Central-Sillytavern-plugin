@@ -45,6 +45,16 @@ test("registers the Intiface tool with a structured schema", () => {
     assert.equal(tool.shouldRegister, undefined)
 })
 
+test("describes consensual roleplay use, available controls, and concurrency limits", () => {
+    const { tool } = createTool()
+
+    assert.match(tool.description, /explicitly opted in/)
+    assert.match(tool.description, /asks to stop, pause, or indicates discomfort/)
+    assert.match(tool.description, /simultaneous per-motor levels/)
+    assert.match(tool.description, /linear_speed/)
+    assert.match(tool.description, /separate operation patterns cannot run concurrently/)
+})
+
 test("valid vibration starts only after validation", async () => {
     const { tool, calls } = createTool()
 
