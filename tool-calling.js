@@ -2,6 +2,9 @@
 
 export const INTIFACE_FUNCTION_TOOL_NAME = "intiface_device_control"
 
+const INTERPOLATION_MODES = ["none", "linear", "smooth"]
+const PATTERN_OPERATIONS = ["vibrate", "oscillate", "constrict", "rotate"]
+
 function requireNumber(value, name, minimum, maximum) {
     if (typeof value !== "number" || !Number.isFinite(value) || value < minimum || value > maximum) {
         throw new Error(`"${name}" must be a number between ${minimum} and ${maximum}.`)
@@ -118,6 +121,11 @@ export function createToolSchema(minimumDuration, maximumDuration) {
                 ],
                 description: "Delay in milliseconds between pattern steps. A single value or repeating list.",
             },
+            interpolate: {
+                type: "string",
+                enum: INTERPOLATION_MODES,
+                description: "Transition between vibrate, oscillate, constrict, or rotate pattern steps. none (default) jumps to each level; linear ramps toward the next level over the step's interval; smooth follows a cubic spline through the levels, wrapped from last to first, which can overshoot them within the intensity limit. The last step ramps back to the first when the pattern loops, and holds on the final loop. Steps shorter than 200 ms are not ramped.",
+            },
             loop: {
                 type: "integer",
                 minimum: 1,
@@ -200,6 +208,10 @@ export function validateIntifaceArguments(args, minimumDuration, maximumDuration
     const operation = args.operation
     if (typeof operation !== "string" || operation.length === 0) {
         throw new Error('"operation" is required.')
+    }
+
+    if (PATTERN_OPERATIONS.includes(operation) && args.interpolate !== undefined && !INTERPOLATION_MODES.includes(args.interpolate)) {
+        throw new Error(`"interpolate" must be one of: ${INTERPOLATION_MODES.join(", ")}.`)
     }
 
     switch (operation) {
@@ -331,7 +343,7 @@ export function registerIntifaceDeviceTool({
             "Do not activate the device for a scene involving ordinary conversation.",
             "Use connect to connect to Intiface Central (server_address is optional when configured); use scan to discover devices if needed. Unsupported operations fail, so only use operations supported by the connected toy.",
             "Use stop to halt all device output immediately.",
-            "Use oscillate, constrict, or rotate with intensity for one level, or pattern with interval and optional loop for timed levels. Change rotation direction by toggling from true to false.",
+            "Use oscillate, constrict, or rotate with intensity for one level, or pattern with interval and optional loop for timed levels, and optional interpolate (linear or smooth) to ramp between them instead of stepping. Change rotation direction by toggling from true to false.",
             "Use linear with start_position, end_position, and duration for one movement; use linear_speed with start_position, end_position, start_duration, end_duration, and steps for a speed ramp; or use linear_pattern with segments containing start, end, durations, and optional segment loop, plus optional repeat.",
             "This tool accepts one operation per call. Starting a new tool command cancels active scheduled patterns, so separate operation patterns cannot run concurrently through this tool. Use a vibration motors array or per-step motor arrays for supported simultaneous multi-motor vibration; do not imply that independent vibration, rotation, constriction, oscillation, or linear patterns can overlap.",
             "Choose brief, appropriately gentle feedback that fits the scene, use bounded loops when possible, and do not claim to know what the user physically feels.",

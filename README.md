@@ -154,6 +154,18 @@ To control rotation, your message must contain a `"ROTATE"` key. The value can b
 
 `"ROTATE": {"pattern": [20, 40, 20, 40, 30, 100], "interval": [2000, 3000], "loop": 3, "clockwise": false}`
 
+### Pattern Interpolation
+
+`VIBRATE`, `OSCILLATE`, `CONSTRICT` and `ROTATE` patterns, and the matching function tool operations, accept an optional `interpolate` key:
+
+*   `"none"` (default): jump to each level and hold it.
+*   `"linear"`: ramp in a straight line.
+*   `"smooth"`: follow a cubic spline through the pattern levels. The pattern is treated as a cycle, so the curve flows from the last point into the first without a corner, and uneven intervals are accounted for. The curve can swing past the pattern levels (for example, rising above 80 between two 80s, or moving during a flat stretch), but stays between 0 and the intensity limit.
+
+`"VIBRATE": {"pattern": [20, 80], "interval": 2000, "loop": 3, "interpolate": "smooth"}`
+
+Each step starts at its own level and reaches the next step's level by the end of its interval, so the total duration does not change. The last step ramps back to the first while the pattern is looping; on the final loop it holds its level and then stops. Updates are sent at most every 100 ms, so steps shorter than 200 ms are not ramped. Intensity limits and per-motor levels still apply.
+
 ### Linear Command
 
 To control linear movement.
